@@ -31,7 +31,10 @@ def login():
     r = requests.post(f"{API}/auth/login/", json={"email": EMAIL, "password": PASSWORD}, timeout=30)
     print(f"login: HTTP {r.status_code}")
     r.raise_for_status()
-    tok = r.json()["access_token"]
+    d = r.json()
+    tok = d.get("access_token") or d.get("accessToken") or d.get("access")
+    if not tok:
+        sys.exit(f"no token in login response; keys={list(d.keys())}")
     mask(tok)
     return {"Authorization": f"Bearer {tok}"}
 
