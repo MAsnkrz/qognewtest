@@ -1,0 +1,64 @@
+name: Qogita Full Catalog Deep Drop Cycle
+
+# Every 3 hours (00:07, 03:07, 06:07 ... UTC): one unfiltered Qogita v1
+# product export (the whole catalogue) and a Discord alert for every product
+# whose price dropped 50%+ since the last run.
+#
+# Triggered by the Cloudflare Worker "qogita-webhook-receiver" cron, which
+# gives this workflow one slot in six and the brand cycle the rest, so the
+# two together stay under Qogita's 50 export creates per day (8 + 40).
+#
+# The price snapshot is large, so it lives in the Actions cache rather than
+# being committed to git.
+
+on:
+  repository_dispatch:
+    types: [qogita_fullcatalog_cycle]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qogita-fullcatalog-cycle
+  cancel-in-progress: false
+
+jobs:
+  deepdrop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4.2.2
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Restore price snapshot
+        uses: actions/cache/restore@v4
+        with:
+          path: fullcatalog_v1
+          key: fullcatalog-v1-${{ github.run_id }}
+          restore-keys: fullcatalog-v1-
+
+      - name: Run full catalogue deep-drop check
+        env:
+          QOGITA_EMAIL:                         ${{ secrets.QOGITA_EMAIL }}
+          QOGITA_PASSWORD:                      ${{ secrets.QOGITA_PASSWORD }}
+          DISCORD_WEBHOOK_FULLCATALOG_DEEPDROP: ${{ secrets.DISCORD_WEBHOOK_FULLCATALOG_DEEPDROP }}
+        run: python qogita_fullcatalog_cycle.py
+
+      - name: Save price snapshot
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: fullcatalog_v1
+          key: fullcatalog-v1-${{ github.run_id }}
