@@ -1,0 +1,70 @@
+name: Qogita Brand Monitor Cycle
+
+# Every 30 minutes: one combined Qogita v1 product export for all monitored
+# brands (Maybelline, L'Oréal, Rimmel, Mustela, Swiffer, Vitabiotics), then
+# per-brand Discord alerts for new listings, price drops and back-in-stock.
+# Qogita allows 50 export creates per day — 48 runs/day stays under that.
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+    inputs:
+      only_brands:
+        description: "Optional: comma-separated brand keys to run (e.g. maybelline,loreal)"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: qogita-brand-cycle
+  cancel-in-progress: false
+
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run brand cycle
+        env:
+          QOGITA_EMAIL:                ${{ secrets.QOGITA_EMAIL }}
+          QOGITA_PASSWORD:             ${{ secrets.QOGITA_PASSWORD }}
+          DISCORD_WEBHOOK_MAYBELLINE:  ${{ secrets.DISCORD_WEBHOOK_MAYBELLINE }}
+          DISCORD_WEBHOOK_LOREAL:      ${{ secrets.DISCORD_WEBHOOK_LOREAL }}
+          DISCORD_WEBHOOK_RIMMEL:      ${{ secrets.DISCORD_WEBHOOK_RIMMEL }}
+          DISCORD_WEBHOOK_MUSTELA:     ${{ secrets.DISCORD_WEBHOOK_MUSTELA }}
+          DISCORD_WEBHOOK_SWIFFER:     ${{ secrets.DISCORD_WEBHOOK_SWIFFER }}
+          DISCORD_WEBHOOK_VITABIOTICS: ${{ secrets.DISCORD_WEBHOOK_VITABIOTICS }}
+          ONLY_BRANDS:                 ${{ github.event.inputs.only_brands }}
+        run: python qogita_brand_cycle.py
+
+      - name: Commit updated snapshots
+        if: always()
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for f in snapshot_qogita_*_brand.json baseline_done_*_brand.txt v1_synced_*.txt brand_slugs.json; do
+            if [ -e "$f" ]; then git add "$f"; fi
+          done
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: update brand snapshots (cycle) [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase -X theirs origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
