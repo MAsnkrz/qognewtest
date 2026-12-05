@@ -1,0 +1,32 @@
+name: Qogita v1 API Probe
+
+# One-off manual test of the official Qogita Public API v1.
+# Creates a temporary API credential from QOGITA_EMAIL / QOGITA_PASSWORD,
+# runs a test brand export, then deletes the credential.
+
+on:
+  workflow_dispatch:
+    inputs:
+      slugs:
+        description: "Comma-separated brand slugs to test"
+        default: "maybelline,maybelline-new-york"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      - name: Probe v1 API
+        env:
+          QOGITA_EMAIL:    ${{ secrets.QOGITA_EMAIL }}
+          QOGITA_PASSWORD: ${{ secrets.QOGITA_PASSWORD }}
+          PROBE_SLUGS:     ${{ github.event.inputs.slugs }}
+        run: python qogita_v1_probe.py
