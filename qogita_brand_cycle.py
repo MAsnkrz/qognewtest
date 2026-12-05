@@ -74,6 +74,16 @@ def now_iso():
     return datetime.now(timezone.utc).isoformat()
 
 
+def _older_than(iso_ts, seconds):
+    """True if iso_ts is more than `seconds` ago (or unknown). Keeps another
+    monitor's in-use temporary credential from being deleted."""
+    try:
+        t = datetime.fromisoformat(str(iso_ts).replace("Z", "+00:00"))
+        return (datetime.now(timezone.utc) - t).total_seconds() > seconds
+    except (TypeError, ValueError):
+        return True
+
+
 def mask(value):
     if value and os.getenv("GITHUB_ACTIONS"):
         print(f"::add-mask::{value}")
@@ -130,7 +140,7 @@ class QogitaSession:
                 d = r.json()
                 items = d.get("results", []) if isinstance(d, dict) else d
                 for c in items:
-                    if str(c.get("name", "")).startswith(TEMP_PREFIX):
+                    if str(c.get("name", "")).startswith(TEMP_PREFIX) and _older_than(c.get("createdAt"), 3600):
                         requests.delete(f"{API}/auth/api-credentials/{c['id']}/",
                                         headers=self.login_headers, timeout=30)
                         print(f"Removed stale temporary credential {c.get('name')}")
