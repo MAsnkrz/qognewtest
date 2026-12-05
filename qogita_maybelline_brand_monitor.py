@@ -89,6 +89,9 @@ def get_token():
     return token
 
 
+HANDED_OFF = "__handed_off_to_worker__"
+
+
 def fetch_brand_export_webhook(brand_names):
     """
     Trigger a brand-filtered catalog download via POST /public/buyers/catalog-downloads/
@@ -129,10 +132,13 @@ def fetch_brand_export_webhook(brand_names):
         print(f"  [!] Catalog download request failed: HTTP {r.status_code} — {r.text[:300]}")
         return None
 
-    print(f"  Catalog download triggered (HTTP {r.status_code}). Polling webhook.site for up to 20 min...")
+    print(f"  Catalog download triggered (HTTP {r.status_code}). Polling webhook.site for up to 90s...")
 
     # Poll webhook.site until Qogita delivers the callback
-    for attempt in range(120):  # 120 × 10s = 20 minutes max
+    # Qogita normally delivers the callback to the account-level webhook
+    # (Cloudflare Worker), which fires a repository_dispatch run with the
+    # download URL. So we only wait briefly here, then hand off.
+    for attempt in range(9):  # 9 × 10s = 90s max
         time.sleep(10)
         elapsed = (attempt + 1) * 10
         try:
@@ -148,7 +154,7 @@ def fetch_brand_export_webhook(brand_names):
 
         requests_list = data.get("data", [])
         if not requests_list:
-            if elapsed % 60 == 0:
+            if elapsed % 30 == 0:
                 print(f"  [{elapsed}s] Still waiting for Qogita callback...")
             continue
 
@@ -173,8 +179,9 @@ def fetch_brand_export_webhook(brand_names):
         # else: unexpected body — log and keep waiting
         print(f"  Unexpected callback body keys: {list(body.keys())}")
 
-    print("  [!] Timed out after 20 minutes waiting for Qogita webhook callback")
-    return None
+    print("  No callback on webhook.site — export was accepted, so the Cloudflare")
+    print("  Worker will deliver it via repository_dispatch.")
+    return HANDED_OFF
 
 
 
@@ -561,6 +568,9 @@ def main():
             sys.exit(1)
         print(f"  No QOGITA_DOWNLOAD_URL — triggering catalog download via Qogita API...")
         download_url = fetch_brand_export_webhook(BRAND_NAMES)
+        if download_url == HANDED_OFF:
+            print("  Export triggered — processing continues in the repository_dispatch run.")
+            sys.exit(0)
         if not download_url:
             print("  [!] Could not obtain brand export URL")
             sys.exit(1)
