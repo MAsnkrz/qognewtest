@@ -30,6 +30,7 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4.2.2
         with:
+          ref: main          # always use the latest snapshots, even on "Re-run"
           fetch-depth: 0
 
       - name: Set up Python
