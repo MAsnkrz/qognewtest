@@ -4,10 +4,15 @@ name: Qogita Brand Monitor Cycle
 # brands (Maybelline, L'Oréal, Rimmel, Mustela, Swiffer, Vitabiotics), then
 # per-brand Discord alerts for new listings, price drops and back-in-stock.
 # Qogita allows 50 export creates per day — 48 runs/day stays under that.
+#
+# Timing: triggered at :07 and :37 by the Cloudflare Worker
+# "qogita-webhook-receiver" (cron trigger -> repository_dispatch), because
+# GitHub's own schedule was dropping most runs on this repo. There is no
+# GitHub schedule here on purpose: two triggers would double the exports.
 
 on:
-  schedule:
-    - cron: "7,37 * * * *"
+  repository_dispatch:
+    types: [qogita_brand_cycle]
   workflow_dispatch:
     inputs:
       only_brands:
