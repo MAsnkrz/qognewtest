@@ -55,6 +55,7 @@ BRANDS = [
     {"key": "mustela",     "name": "Mustela",     "slugs": ["mustela"],                           "webhook_env": "DISCORD_WEBHOOK_MUSTELA"},
     {"key": "swiffer",     "name": "Swiffer",     "slugs": ["swiffer"],                           "webhook_env": "DISCORD_WEBHOOK_SWIFFER"},
     {"key": "vitabiotics", "name": "Vitabiotics", "slugs": ["vitabiotics"],                       "webhook_env": "DISCORD_WEBHOOK_VITABIOTICS"},
+    {"key": "maxfactor",   "name": "Max Factor",  "slugs": ["max-factor"],                        "webhook_env": "DISCORD_WEBHOOK_MAXFACTOR"},
 ]
 SLUG_CACHE = "brand_slugs.json"
 DISCOVERY_SAMPLES = 8
@@ -431,8 +432,6 @@ def process_brand(brand, products):
     webhook = os.getenv(brand["webhook_env"], "")
 
     print(f"\n=== {brand['name']} ({', '.join(brand['slugs'])}) ===")
-    if not webhook:
-        raise RuntimeError(f"{brand['webhook_env']} not set")
 
     print(f"  export: {len(products)} products")
     if not products:
@@ -440,6 +439,12 @@ def process_brand(brand, products):
 
     snapshot = load_json(snap_file)
     silent = not os.path.exists(baseline_flag) or not os.path.exists(v1_flag)
+    if not webhook:
+        if not silent:
+            # Brand added before its Discord webhook: skip quietly instead of failing the cycle
+            print(f"  {brand['webhook_env']} not set — skipping alerts for {brand['name']} this run")
+            return
+        print(f"  {brand['webhook_env']} not set — building the baseline anyway (no alerts on this run)")
 
     prev_in_stock = sum(1 for v in snapshot.values() if v.get("in_stock"))
     now_in_stock = sum(1 for p in products.values() if p["in_stock"])
