@@ -56,6 +56,7 @@ jobs:
           DISCORD_WEBHOOK_MUSTELA:     ${{ secrets.DISCORD_WEBHOOK_MUSTELA }}
           DISCORD_WEBHOOK_SWIFFER:     ${{ secrets.DISCORD_WEBHOOK_SWIFFER }}
           DISCORD_WEBHOOK_VITABIOTICS: ${{ secrets.DISCORD_WEBHOOK_VITABIOTICS }}
+          DISCORD_WEBHOOK_MAXFACTOR:   ${{ secrets.DISCORD_WEBHOOK_MAXFACTOR }}
           ONLY_BRANDS:                 ${{ github.event.inputs.only_brands }}
         run: python qogita_brand_cycle.py
 
