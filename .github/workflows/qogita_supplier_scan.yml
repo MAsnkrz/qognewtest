@@ -1,0 +1,43 @@
+name: Qogita Supplier Scan
+
+# Manual, one-off: scan one supplier's inventory (offer export filtered by
+# supplier_id) and post each in-stock product to the supplier-scan channel,
+# where the check-leads bot runs Keepa with its filters.
+# Uses 1 of Qogita's 50 daily export creates.
+
+on:
+  workflow_dispatch:
+    inputs:
+      supplier_id:
+        description: "Supplier code from qogita.com/supplier-inventory/<CODE>/"
+        required: true
+        default: "Y0I9EY"
+      max_posts:
+        description: "Optional cap on products posted (0 = all)"
+        default: "0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qogita-supplier-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      - name: Scan supplier
+        env:
+          QOGITA_EMAIL:                  ${{ secrets.QOGITA_EMAIL }}
+          QOGITA_PASSWORD:               ${{ secrets.QOGITA_PASSWORD }}
+          DISCORD_WEBHOOK_SUPPLIER_SCAN: ${{ secrets.DISCORD_WEBHOOK_SUPPLIER_SCAN }}
+          SUPPLIER_ID:                   ${{ github.event.inputs.supplier_id }}
+          MAX_POSTS:                     ${{ github.event.inputs.max_posts }}
+        run: python qogita_supplier_scan.py
